@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agendamento</title>
+<style>
+:root{--bg:#f1f4f1;--tx:#17252a;--mut:#58696b;--rule:#c8d2ce;--pri:#0e5a63;--on:#fff;--bad:#9b2f22;--good:#1d6b45}
+@media(prefers-color-scheme:dark){:root{--bg:#10191b;--tx:#e4ecea;--mut:#92a5a6;--rule:#2b3b3d;--pri:#5cc4cf;--on:#0a1517;--bad:#f0907f;--good:#6fd09c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 Georgia,"Iowan Old Style","Times New Roman",serif}
+h1,h2,label,button,input,select,th,nav,.ui{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 28px;padding:18px max(20px,calc(50% - 450px)) 0;border-bottom:1px solid var(--rule)}
+h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}
+nav{display:flex;gap:2px;flex:1;flex-wrap:wrap}
+nav button{border:0;border-bottom:3px solid transparent;background:none;padding:8px 12px;font-size:15px;color:var(--mut);cursor:pointer;border-radius:0}
+nav button.on{color:var(--tx);border-bottom-color:var(--pri);font-weight:600}
+.quem{font-size:14px;color:var(--mut);display:flex;gap:10px;align-items:center;padding-bottom:6px}
+main{max-width:900px;margin:0 auto;padding:8px 20px 80px}
+section>div{padding:22px 0;border-bottom:1px solid var(--rule)}
+h2{font-size:15px;margin:0 0 12px;font-weight:700}
+form,.linha{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
+input,select{font-size:15px;color:var(--tx);padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:transparent;min-width:150px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+select option{color:#17252a}
+button{font-size:15px;color:var(--tx);padding:8px 14px;border:1px solid var(--tx);border-radius:4px;background:transparent;cursor:pointer}
+button.pri{background:var(--pri);border-color:var(--pri);color:var(--on);font-weight:600}
+button.x{padding:2px 9px;font-size:13px;border-color:var(--rule);color:var(--mut)}
+button.x:hover{color:var(--bad);border-color:var(--bad)}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:16px}
+.grade button{font-variant-numeric:tabular-nums;border-color:var(--rule)}
+.grade button:hover{border-color:var(--pri);background:var(--pri);color:var(--on)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:6px 8px 6px 0;border-bottom:1px solid var(--tx)}
+td{padding:9px 8px 9px 0;border-bottom:1px solid var(--rule);vertical-align:baseline}
+td.h{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.cancelado{color:var(--bad)}.agendado{color:var(--good)}
+.mut{color:var(--mut);margin:8px 0 0}
+.checks{display:flex;gap:14px;flex-wrap:wrap;padding:8px 0}.checks label{flex-direction:row;align-items:center;gap:6px;color:var(--tx);font-size:15px}.checks input{min-width:0}
+#login{max-width:380px;margin:60px auto}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--good);color:var(--on);padding:10px 18px;border-radius:4px;max-width:92%;font:15px system-ui,sans-serif;font-weight:600}
+#msg.erro{background:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Agendamento</h1>
+  <nav id="nav" hidden>
+    <button data-t="agendar">Agendar</button><button data-t="agenda">Agenda do dia</button>
+    <button data-t="clientes">Clientes</button><button data-t="config" id="b-config">Configuração</button>
+  </nav>
+  <div class="quem" id="quem" hidden><span id="nome-usuario"></span><button class="x" id="sair">Sair</button></div>
+</header>
+<main>
+<section id="login" hidden>
+  <h2 id="login-titulo">Entrar</h2>
+  <form id="f-login">
+    <label id="l-nome" hidden>Nome<input name="nome" autocomplete="name"></label>
+    <label>E-mail<input name="email" type="email" required autocomplete="username"></label>
+    <label>Senha<input name="senha" type="password" required minlength="8" autocomplete="current-password"></label>
+    <button class="pri" id="b-login">Entrar</button>
+  </form>
+  <p class="mut" id="login-dica" hidden>Primeiro acesso: esta conta será a administradora do sistema.</p>
+</section>
+
+<section class="tab" id="t-agendar" hidden>
+  <div>
+    <h2>Novo agendamento</h2>
+    <form id="f-busca">
+      <label>Cliente<select id="a-cli"></select></label>
+      <label>Serviço<select id="a-srv"></select></label>
+      <label>Profissional<select id="a-prof"></select></label>
+      <label>Data<input type="date" id="a-data" required></label>
+      <button class="pri">Ver horários livres</button>
+    </form>
+    <p class="mut" id="a-aviso" hidden></p>
+    <div class="grade" id="grade"></div>
+  </div>
+</section>
+
+<section class="tab" id="t-agenda" hidden>
+  <div>
+    <form id="f-dia"><label>Dia<input type="date" id="g-data"></label></form>
+    <div id="g-lista" style="margin-top:14px"></div>
+  </div>
+</section>
+
+<section class="tab" id="t-clientes" hidden>
+  <div>
+    <h2>Novo cliente</h2>
+    <form id="f-cli">
+      <label>Nome<input name="nome" required minlength="2"></label>
+      <label>E-mail<input name="email" type="email" required></label>
+      <label>Telefone<input name="telefone"></label>
+      <button class="pri">Salvar cliente</button>
+    </form>
+  </div>
+  <div>
+    <form><label>Buscar<input id="c-busca" type="search" placeholder="Nome ou e-mail"></label></form>
+    <div id="c-lista" style="margin-top:14px"></div>
+  </div>
+</section>
+
+<section class="tab" id="t-config" hidden>
+  <div id="so-admin" hidden><p class="mut">Apenas administradores acessam a configuração.</p></div>
+  <div class="adm">
+    <h2>Serviços</h2>
+    <form id="f-srv">
+      <label>Nome<input name="nome" required minlength="2"></label>
+      <label>Duração (minutos)<input name="duracao_minutos" type="number" min="5" max="480" value="30" required></label>
+      <button class="pri">Adicionar serviço</button>
+    </form>
+    <p class="mut" id="l-srv"></p>
+  </div>
+  <div class="adm">
+    <h2>Profissionais</h2>
+    <form id="f-prof">
+      <label>Nome<input name="nome" required minlength="2"></label>
+      <div><span class="ui" style="font-size:13px;color:var(--mut)">Serviços que realiza</span><div class="checks" id="c-srv"></div></div>
+      <button class="pri">Adicionar profissional</button>
+    </form>
+    <p class="mut" id="l-prof"></p>
+  </div>
+  <div class="adm">
+    <h2>Horários de atendimento</h2>
+    <form id="f-disp">
+      <label>Profissional<select name="profissional_id" id="d-prof" required></select></label>
+      <label>Dia<select name="dia_semana" id="d-dia"></select></label>
+      <label>Das<input name="hora_inicio" type="time" required></label>
+      <label>Às<input name="hora_fim" type="time" required></label>
+      <button class="pri">Adicionar horário</button>
+    </form>
+    <div id="l-disp"></div>
+  </div>
+  <div class="adm">
+    <h2>Bloqueios: feriados, férias e folgas</h2>
+    <form id="f-blq">
+      <label>Quem<select name="profissional_id" id="b-prof"></select></label>
+      <label>De<input name="inicio" type="datetime-local" required></label>
+      <label>Até<input name="fim" type="datetime-local" required></label>
+      <label>Motivo<input name="motivo" placeholder="Opcional"></label>
+      <button class="pri">Bloquear período</button>
+    </form>
+    <div id="l-blq"></div>
+  </div>
+</section>
+</main>
+<div id="msg" hidden role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DIAS=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+const hoje=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const hm=i=>i.slice(11,16), dh=i=>i.slice(8,10)+'/'+i.slice(5,7)+' '+hm(i);
+const dados=e=>Object.fromEntries(new FormData(e.target));
+const opts=(l,v,t)=>l.map(x=>`<option value="${esc(x[v])}">${esc(typeof t==='function'?t(x):x[t])}</option>`).join('');
+let token=localStorage.getItem('token'),user=null,base={},criando=false;
+
+function aviso(t,erro){const m=$('#msg');m.textContent=t;m.className=erro?'erro':'';m.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>m.hidden=true,4500)}
+function sair(){localStorage.removeItem('token');location.reload()}
+
+async function api(url,metodo='GET',corpo){
+  const h={},o={method:metodo,headers:h};
+  if(token)h.Authorization='Bearer '+token;
+  if(corpo instanceof URLSearchParams)o.body=corpo;
+  else if(corpo!==undefined){h['Content-Type']='application/json';o.body=JSON.stringify(corpo)}
+  const r=await fetch(url,o);
+  if(r.status===401&&token)sair();
+  if(r.status===204)return null;
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?d.detail.map(e=>e.msg).join('; '):'Algo deu errado. Tente de novo.');
+  return d;
+}
+
+/* ---------- acesso ---------- */
+$('#f-login').onsubmit=async e=>{
+  e.preventDefault();const d=dados(e);
+  try{
+    if(criando)await api('/auth/registrar','POST',{nome:d.nome,email:d.email,senha:d.senha});
+    const t=await api('/auth/login','POST',new URLSearchParams({username:d.email,password:d.senha}));
+    localStorage.setItem('token',t.access_token);location.reload();
+  }catch(x){aviso(x.message,1)}
+};
+$('#sair').onclick=sair;
+
+async function iniciar(){
+  if(!token){
+    const s=await api('/auth/status');criando=s.precisa_criar_admin;
+    $('#login').hidden=false;$('#l-nome').hidden=!criando;$('#login-dica').hidden=!criando;
+    $('#login-titulo').textContent=criando?'Criar administrador':'Entrar';
+    $('#b-login').textContent=criando?'Criar conta e entrar':'Entrar';
+    $('#l-nome input').required=criando;
+    return;
+  }
+  user=await api('/auth/eu');
+  $('#nav').hidden=false;$('#quem').hidden=false;$('#nome-usuario').textContent=user.nome;
+  $('#b-config').hidden=!user.admin;
+  $$('nav button').forEach(b=>b.onclick=()=>abrir(b.dataset.t));
+  $('#g-data').value=$('#a-data').value=hoje();
+  abrir('agendar');
+}
+
+async function abrir(n){
+  $$('.tab').forEach(t=>t.hidden=t.id!=='t-'+n);
+  $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===n));
+  try{
+    [base.clientes,base.servicos,base.profs]=await Promise.all([api('/clientes'),api('/servicos'),api('/profissionais')]);
+    ({agendar:montarAgendar,agenda:carregarAgenda,clientes:montarClientes,config:montarConfig})[n]();
+  }catch(x){aviso(x.message,1)}
+}
+const aba=()=>$$('nav button.on')[0]?.dataset.t;
+
+/* ---------- agendar ---------- */
+function montarAgendar(){
+  const vazio=!base.clientes.length?'Cadastre um cliente na aba Clientes.':!base.servicos.length?'Peça a um administrador para cadastrar serviços.':'';
+  $('#a-aviso').hidden=!vazio;$('#a-aviso').textContent=vazio;
+  $('#a-cli').innerHTML=opts(base.clientes,'id','nome');
+  const atual=$('#a-srv').value;
+  $('#a-srv').innerHTML=opts(base.servicos,'id',s=>`${s.nome} (${s.duracao_minutos} min)`);
+  if(atual)$('#a-srv').value=atual;
+  filtrarProfs();
+}
+async function filtrarProfs(){
+  const s=$('#a-srv').value;
+  const ps=s?await api('/profissionais?servico_id='+s):[];
+  $('#a-prof').innerHTML=opts(ps,'id','nome');$('#grade').innerHTML='';
+}
+$('#a-srv').onchange=filtrarProfs;
+$('#f-busca').onsubmit=async e=>{e.preventDefault();await buscarHorarios()};
+async function buscarHorarios(){
+  const p=$('#a-prof').value,s=$('#a-srv').value,d=$('#a-data').value;
+  if(!p||!s)return aviso('Escolha um serviço que tenha profissional cadastrado.',1);
+  try{
+    const l=await api(`/disponibilidade/slots?profissional_id=${p}&servico_id=${s}&data=${d}`);
+    $('#grade').innerHTML=l.length?l.map(x=>`<button data-i="${esc(x.inicio)}">${hm(x.inicio)}</button>`).join(''):'<p class="mut">Sem horários livres neste dia. Tente outra data.</p>';
+  }catch(x){aviso(x.message,1)}
+}
+$('#grade').onclick=async e=>{
+  const b=e.target.closest('[data-i]');if(!b)return;
+  const cli=$('#a-cli').value;if(!cli)return aviso('Escolha o cliente.',1);
+  const nome=$('#a-cli').selectedOptions[0].text;
+  if(!confirm(`Agendar ${nome} às ${hm(b.dataset.i)}?`))return;
+  try{
+    await api('/agendamentos','POST',{cliente_id:+cli,profissional_id:+$('#a-prof').value,servico_id:+$('#a-srv').value,inicio:b.dataset.i});
+    aviso('Agendado para '+hm(b.dataset.i));buscarHorarios();
+  }catch(x){aviso(x.message,1);buscarHorarios()}
+};
+
+/* ---------- agenda ---------- */
+const nomeDe=(l,id)=>esc((l.find(x=>x.id===id)||{}).nome||'—');
+async function carregarAgenda(){
+  const d=$('#g-data').value||hoje();
+  const l=await api('/agendamentos?data='+d);
+  $('#g-lista').innerHTML=l.length?`<table><tr><th>Hora</th><th>Cliente</th><th>Serviço</th><th>Profissional</th><th>Situação</th><th></th></tr>`+
+    l.map(a=>`<tr><td class="h">${hm(a.inicio)}</td><td>${nomeDe(base.clientes,a.cliente_id)}</td><td>${nomeDe(base.servicos,a.servico_id)}</td><td>${nomeDe(base.profs,a.profissional_id)}</td><td class="${a.status}">${a.status==='agendado'?'Agendado':'Cancelado'}</td><td>${a.status==='agendado'?`<button class="x" data-cancelar="${a.id}">Cancelar</button>`:''}</td></tr>`).join('')+'</table>':'<p class="mut">Nenhum agendamento neste dia.</p>';
+}
+$('#g-data').onchange=carregarAgenda;
+$('#g-lista').onclick=async e=>{
+  const b=e.target.closest('[data-cancelar]');if(!b||!confirm('Cancelar este agendamento?'))return;
+  try{await api(`/agendamentos/${b.dataset.cancelar}/cancelar`,'POST');aviso('Agendamento cancelado');carregarAgenda()}catch(x){aviso(x.message,1)}
+};
+
+/* ---------- clientes ---------- */
+function montarClientes(){
+  const q=$('#c-busca').value.toLowerCase();
+  const l=base.clientes.filter(c=>(c.nome+c.email).toLowerCase().includes(q));
+  $('#c-lista').innerHTML=l.length?`<table><tr><th>Nome</th><th>E-mail</th><th>Telefone</th></tr>`+l.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.email)}</td><td>${esc(c.telefone||'—')}</td></tr>`).join('')+'</table>':'<p class="mut">Nenhum cliente encontrado.</p>';
+}
+$('#c-busca').oninput=montarClientes;
+
+/* ---------- configuração ---------- */
+async function montarConfig(){
+  $('#so-admin').hidden=user.admin;$$('.adm').forEach(s=>s.hidden=!user.admin);
+  if(!user.admin)return;
+  $('#c-srv').innerHTML=base.servicos.map(s=>`<label><input type="checkbox" value="${s.id}"> ${esc(s.nome)}</label>`).join('')||'<span class="mut">Cadastre um serviço primeiro.</span>';
+  $('#l-srv').textContent=base.servicos.map(s=>`${s.nome} (${s.duracao_minutos} min)`).join('; ')||'Nenhum serviço cadastrado.';
+  $('#l-prof').textContent=base.profs.map(p=>`${p.nome}: ${p.servicos.map(s=>s.nome).join(', ')||'sem serviços'}`).join('; ')||'Nenhum profissional cadastrado.';
+  $('#d-prof').innerHTML=opts(base.profs,'id','nome');
+  $('#b-prof').innerHTML='<option value="">Todos os profissionais</option>'+opts(base.profs,'id','nome');
+  $('#d-dia').innerHTML=DIAS.map((d,i)=>`<option value="${i}">${d}</option>`).join('');
+  const [disp,blq]=await Promise.all([api('/disponibilidade'),api('/bloqueios')]);
+  $('#l-disp').innerHTML=disp.length?'<table style="margin-top:14px"><tr><th>Profissional</th><th>Dia</th><th>Horário</th><th></th></tr>'+disp.map(d=>`<tr><td>${nomeDe(base.profs,d.profissional_id)}</td><td>${DIAS[d.dia_semana]}</td><td class="h">${d.hora_inicio.slice(0,5)} às ${d.hora_fim.slice(0,5)}</td><td><button class="x" data-del="/disponibilidade/${d.id}">Remover</button></td></tr>`).join('')+'</table>':'<p class="mut">Nenhum horário de atendimento cadastrado.</p>';
+  $('#l-blq').innerHTML=blq.length?'<table style="margin-top:14px"><tr><th>Quem</th><th>Período</th><th>Motivo</th><th></th></tr>'+blq.map(b=>`<tr><td>${b.profissional_id?nomeDe(base.profs,b.profissional_id):'Todos'}</td><td class="h">${dh(b.inicio)} → ${dh(b.fim)}</td><td>${esc(b.motivo||'—')}</td><td><button class="x" data-del="/bloqueios/${b.id}">Remover</button></td></tr>`).join('')+'</table>':'<p class="mut">Nenhum período bloqueado.</p>';
+}
+const salvar=(sel,fn)=>$(sel).onsubmit=async e=>{
+  e.preventDefault();
+  try{await fn(dados(e));e.target.reset();aviso('Salvo');abrir(aba())}catch(x){aviso(x.message,1)}
+};
+salvar('#f-cli',d=>api('/clientes','POST',{nome:d.nome,email:d.email,telefone:d.telefone||null}));
+salvar('#f-srv',d=>api('/servicos','POST',{nome:d.nome,duracao_minutos:+d.duracao_minutos}));
+salvar('#f-prof',d=>api('/profissionais','POST',{nome:d.nome,servico_ids:$$('#c-srv input:checked').map(i=>+i.value)}));
+salvar('#f-disp',d=>api('/disponibilidade','POST',{profissional_id:+d.profissional_id,dia_semana:+d.dia_semana,hora_inicio:d.hora_inicio,hora_fim:d.hora_fim}));
+salvar('#f-blq',d=>api('/bloqueios','POST',{profissional_id:d.profissional_id?+d.profissional_id:null,inicio:d.inicio,fim:d.fim,motivo:d.motivo||null}));
+document.onclick=async e=>{
+  const b=e.target.closest('[data-del]');if(!b||!confirm('Remover este item?'))return;
+  try{await api(b.dataset.del,'DELETE');aviso('Removido');abrir(aba())}catch(x){aviso(x.message,1)}
+};
+
+iniciar().catch(x=>aviso(x.message,1));
+</script>
+</body>
+</html>
